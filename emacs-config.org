@@ -275,18 +275,47 @@ as OPTS to `setup-define'."
                            (float-time (time-subtract after-init-time before-init-time)))
                    'face 'shadow))))
 
+  (defvar my/enlight-menu-max-width 50
+    "Max width of a menu item's path, in columns of the default font.
+Fixed rather than relative to the window, so the menu keeps the same
+compact size however wide the window is (capped by the window width
+when that's narrower). Longer paths get their directories shortened
+by `my/enlight-shorten-path'.")
+
+  (defun my/enlight-shorten-path (path max-px)
+    "Shorten PATH's directories, leftmost first, until it fits MAX-PX pixels.
+Each directory is cut to its first character (two for dot-dirs, so
+\".git\" becomes \".g\"), yazi/fish style. \"~\" and the last component
+(file name, or a project root's own directory) are always kept whole.
+Only the label is shortened; the menu item still opens the full path."
+    (let* ((parts (split-string path "/"))
+           ;; Index of the last non-empty part: a project root ends with
+           ;; "/", leaving a trailing "" that isn't a real component.
+           (last (cl-position-if-not #'string-empty-p parts :from-end t)))
+      (cl-loop for i from 0 below (or last 0)
+               for part = (nth i parts)
+               while (> (string-pixel-width (string-join parts "/")) max-px)
+               unless (member part '("" "~"))
+               do (setf (nth i parts)
+                        (substring part 0 (min (length part)
+                                               (if (string-prefix-p "." part) 2 1)))))
+      (string-join parts "/")))
+
   (defun my/enlight-menu-sections ()
-    (seq-remove
-     (lambda (section) (null (cdr section)))
-     `(("Recent Files"
-        ,@(cl-loop for file in (seq-take recentf-list 5)
-                   for i from 1
-                   collect (list (abbreviate-file-name file)
-                                 `(find-file ,file)
-                                 (number-to-string i))))
-       ("Projects"
-        ,@(cl-loop for root in (seq-take (project-known-project-roots) 5)
-                   collect (list (abbreviate-file-name root) `(dired ,root)))))))
+    (let ((max-px (min (* my/enlight-menu-max-width (frame-char-width))
+                       (window-body-width (selected-window) t))))
+      (cl-flet ((label (path) (my/enlight-shorten-path (abbreviate-file-name path) max-px)))
+        (seq-remove
+         (lambda (section) (null (cdr section)))
+         `(("Recent Files"
+            ,@(cl-loop for file in (seq-take recentf-list 5)
+                       for i from 1
+                       collect (list (label file)
+                                     `(find-file ,file)
+                                     (number-to-string i))))
+           ("Projects"
+            ,@(cl-loop for root in (seq-take (project-known-project-roots) 5)
+                       collect (list (label root) `(dired ,root)))))))))
 
   (defun my/enlight-menu-lines ()
     "Menu lines, re-laid-out from a single `enlight-menu' call.
