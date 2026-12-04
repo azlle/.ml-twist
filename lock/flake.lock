@@ -256,22 +256,6 @@
         "type": "github"
       }
     },
-    "grid": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1758407945,
-        "narHash": "sha256-pIeUrTSjiSqRU2Xul/lJN/vlHgpZO8/vVAiiOFNdkNs=",
-        "owner": "ichernyshovvv",
-        "repo": "grid.el",
-        "rev": "084b75fbdfd1ebaa3ab5a3ab7800343aceee92ae",
-        "type": "github"
-      },
-      "original": {
-        "owner": "ichernyshovvv",
-        "repo": "grid.el",
-        "type": "github"
-      }
-    },
     "hydra": {
       "flake": false,
       "locked": {
@@ -562,7 +546,6 @@
         "enlight": "enlight",
         "gcmh": "gcmh",
         "ghostel": "ghostel",
-        "grid": "grid",
         "hydra": "hydra",
         "inheritenv": "inheritenv",
         "llama": "llama",

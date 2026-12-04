@@ -96,12 +96,6 @@
       repo = "ghostel";
       type = "github";
     };
-    grid = {
-      flake = false;
-      owner = "ichernyshovvv";
-      repo = "grid.el";
-      type = "github";
-    };
     hydra = {
       flake = false;
       owner = "abo-abo";
