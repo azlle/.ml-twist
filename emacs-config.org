@@ -771,10 +771,14 @@ their own, with a blank line before each one but the first."
 
   (defun my/skk-azik-load-hooks ()
     (dolist (str '("kv" "jv" "dv" "nv" "pv" "mv" "yv"
-                   "sm" "zm" "dm" "fm" "kA" "kE"
+                   "sm" "zm" "tm" "dm" "fm" "kA" "kE" "wA"
                    "vz" "vn" "vk" "vd" "vl"))
       (setq skk-rom-kana-rule-list
             (skk-del-alist str skk-rom-kana-rule-list)))
+    ;; "L" enters zenkaku (jisx0208-latin) mode; "xwa" gives a small "ゎ"
+    (dolist (str '("L" "xwa"))
+      (setq skk-rom-kana-base-rule-list
+            (skk-del-alist str skk-rom-kana-base-rule-list)))
     (dolist (rule '(
                     ("gga" nil ("ギャ" . "ぎゃ"))
                     ("ggu" nil ("ギュ" . "ぎゅ"))
@@ -823,6 +827,7 @@ their own, with a blank line before each one but the first."
 
                     ("xxka" nil ("ヵ" . "ゕ"))
                     ("xxke" nil ("ヶ" . "ゖ"))
+                    ("xxwa" nil ("ヮ" . "ゎ"))
 
                     ("x-" nil "-")
                     ("c-" nil "_")
