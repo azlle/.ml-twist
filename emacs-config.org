@@ -904,6 +904,7 @@ their own, with a blank line before each one but the first."
 
   (:when-loaded
     (setopt ghostel-kill-buffer-on-exit t)
+    (setopt ghostel-ssh-install-terminfo t)
     (keymap-set ghostel-mode-map "C-c C-k" #'azlle/ghostel-kill)
     (add-hook 'kill-buffer-hook
               (lambda ()
