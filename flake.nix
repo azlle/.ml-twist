@@ -127,6 +127,7 @@
             [
               adwaita-icon-theme
               adwaita-icon-theme-legacy
+              (aspellWithDicts (d: [ d.en ])) # flyspell
               clang-tools
               ffmpeg-headless
               gcc
