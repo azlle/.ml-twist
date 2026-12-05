@@ -7,6 +7,12 @@
       repo = "au-themes";
       type = "github";
     };
+    avy = {
+      flake = false;
+      owner = "abo-abo";
+      repo = "avy";
+      type = "github";
+    };
     ccc = {
       flake = false;
       owner = "skk-dev";
@@ -77,6 +83,12 @@
       flake = false;
       owner = "protesilaos";
       repo = "ef-themes";
+      type = "github";
+    };
+    embark = {
+      flake = false;
+      owner = "oantolin";
+      repo = "embark";
       type = "github";
     };
     enlight = {

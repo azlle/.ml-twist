@@ -16,6 +16,22 @@
         "type": "github"
       }
     },
+    "avy": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1730469433,
+        "narHash": "sha256-p4IY1gksiC6YonDvaccISEbp6glz2AJoLgHzsc5fbvQ=",
+        "owner": "abo-abo",
+        "repo": "avy",
+        "rev": "933d1f36cca0f71e4acb5fac707e9ae26c536264",
+        "type": "github"
+      },
+      "original": {
+        "owner": "abo-abo",
+        "repo": "avy",
+        "type": "github"
+      }
+    },
     "ccc": {
       "flake": false,
       "locked": {
@@ -205,6 +221,22 @@
       "original": {
         "owner": "protesilaos",
         "repo": "ef-themes",
+        "type": "github"
+      }
+    },
+    "embark": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1786530946,
+        "narHash": "sha256-g90Ve6+Lq9SF0FMy7viXCV/Dx/f8PBM5n7/g97yw0H0=",
+        "owner": "oantolin",
+        "repo": "embark",
+        "rev": "87e53827cf6659dcc4ac4e54be9af34aeca44f6e",
+        "type": "github"
+      },
+      "original": {
+        "owner": "oantolin",
+        "repo": "embark",
         "type": "github"
       }
     },
@@ -531,6 +563,7 @@
     "root": {
       "inputs": {
         "au-themes": "au-themes",
+        "avy": "avy",
         "ccc": "ccc",
         "cdb": "cdb",
         "claude-code": "claude-code",
@@ -543,6 +576,7 @@
         "diff-hl": "diff-hl",
         "dirvish": "dirvish",
         "ef-themes": "ef-themes",
+        "embark": "embark",
         "enlight": "enlight",
         "gcmh": "gcmh",
         "ghostel": "ghostel",
