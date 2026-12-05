@@ -1217,7 +1217,14 @@ With prefix ARG, ask for the word to look up."
     (setq org-agenda-files '("~/Documents/org-docs/todo.org"))
 
     (setq org-todo-keywords
-          '((sequence "TODO(t)" "NEXT(n)" "WAIT(w)" "|" "DONE(d)" "CANCEL(c)")))
+          '((sequence "ORDER(o)" "TASTE(t)" "READY(r)" "|" "SERVED(s)" "TOSSED(x)")))
+
+    (setq org-todo-keyword-faces
+      '(("ORDER"  . (:foreground "#ff4444" :weight bold))
+        ("TASTE"  . (:inherit warning :weight bold))
+        ("READY"  . (:foreground "#3cb371" :weight bold))
+        ("SERVED" . (:inherit shadow :weight bold))
+        ("TOSSED" . (:inherit shadow :strike-through t))))
 
     (setq org-log-repeat nil)
     (setq org-cycle-separator-lines -1)
