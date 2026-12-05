@@ -106,6 +106,7 @@ as OPTS to `setup-define'."
 
 ** M-*
 #+BEGIN_SRC emacs-lisp
+(global-set-key (kbd "M-j")       'avy-goto-char-timer) ; Filter→Select→Actの入口はこれ1本
 (global-set-key (kbd "M-s l")     'consult-line)
 #+END_SRC
 
@@ -121,6 +122,10 @@ as OPTS to `setup-define'."
 (global-set-key (kbd "C-<right>") 'next-buffer)
 
 (global-set-key (kbd "C-'")       'azlle/toggle-ghostel-window)
+
+;; avyのディスパッチキーと同じ文字に揃える(avyの o ⇔ C-o、= ⇔ <f1> =)
+(global-set-key (kbd "C-o")       'embark-act)
+(keymap-set help-map "="          #'azlle/dictionary-search-dwim)
 
 (global-unset-key (kbd "C-<down-mouse-1>"))
 (global-unset-key (kbd "C-<down-mouse-2>"))
@@ -139,6 +144,12 @@ as OPTS to `setup-define'."
 (keymap-set puni-mode-map "C-("   #'puni-slurp-backward)
 (keymap-set puni-mode-map "C-{"   #'puni-barf-backward)
 (keymap-set puni-mode-map "C-="   #'puni-expand-region)
+#+END_SRC
+
+** isearch-mode-map
+- isearchで絞り込んだマッチだけをavyの候補にする(isearchがFilter、avyがSelect/Act)。isearch.elはプリロード済みで`avy-isearch`はautoloadなので、ここで割り当ててもavy.elは読み込まれない
+#+BEGIN_SRC emacs-lisp
+(keymap-set isearch-mode-map "M-j" #'avy-isearch)
 #+END_SRC
 
 * Appearance
@@ -1015,6 +1026,138 @@ autoload the package on its own) gets pressed."
 (setup (:package puni)
   (add-hook 'prog-mode-hook #'puni-mode)
   (add-hook 'text-mode-hook #'puni-mode))
+#+END_SRC
+
+** avy
+- 下敷き: Karthik Chikmagalur「Avy can do anything」 https://karthinks.com/software/avy-can-do-anything/
+- Emacsの操作はほぼ全部 *Filter → Select → Act* の3段で、avyは「ジャンプ」ではなくこのうちFilter(文字を打って候補を絞る)とSelect(ヒントで1つ選ぶ)を安く提供する道具、と捉える
+  - Actは`avy-dispatch-alist`で差し替えられる。ヒント文字を打つ前にディスパッチキーを押すと、そこに飛ぶ代わりにその地点へ任意の操作を行い、ポイントは元の場所に残る
+  - なので入口は`avy-goto-char-timer`(M-j)1本だけにして、操作の種類はコマンドではなくディスパッチキーで選ぶ。他ウィンドウの可視テキストもすべて対象
+  - ディスパッチキーはEmacs本来のキーと揃える(kill=k ⇔ C-k、copy=w ⇔ M-w、yank=y ⇔ C-y、transpose=t ⇔ C-t、zap=z ⇔ M-z、mark=SPC ⇔ C-SPC、flyspell=; ⇔ C-;、embark=o ⇔ C-o、dictionary== ⇔ <f1> =)。小文字は対象の単位、大文字は行単位
+  - `?`でディスパッチ一覧が出る
+- ヒント文字(`avy-keys`)にディスパッチキーが混ざると、avyはディスパッチを優先するのでそのヒントが選べなくなる。デフォルトの`avy-keys`はkを含むので、ディスパッチに使っていない文字だけで組み直す
+- 候補が1つだと既定ではディスパッチの機会なく飛んでしまうので`avy-single-candidate-jump`を切り、常にActを選べるようにする。飛んだ後に戻りたいときはavyがマークを積んでいるので`C-u C-SPC`/`C-x C-SPC`
+- 記事のhelpful/tuxi(Google検索)は入れていないので、helpfulの代わりに組み込みの`describe-symbol`を、辞書は組み込みの`dictionary`(dict.org)を使う
+#+BEGIN_SRC emacs-lisp
+(defvar avy-ring)
+
+(defun azlle/avy--return ()
+  "Go back to the window `avy' was called from."
+  (select-window (cdr (ring-ref avy-ring 0))))
+
+(defun azlle/avy-action-kill-whole-line (pt)
+  "Kill the whole line at PT, staying where we are."
+  (save-excursion
+    (goto-char pt)
+    (kill-whole-line))
+  (azlle/avy--return)
+  t)
+
+(defun azlle/avy-action-copy-whole-line (pt)
+  "Copy the whole line at PT, staying where we are."
+  (save-excursion
+    (goto-char pt)
+    (let ((bounds (bounds-of-thing-at-point 'line)))
+      (copy-region-as-kill (car bounds) (cdr bounds))))
+  (azlle/avy--return)
+  t)
+
+(defun azlle/avy-action-yank-whole-line (pt)
+  "Yank the whole line at PT here."
+  (azlle/avy-action-copy-whole-line pt)
+  (save-excursion (yank))
+  t)
+
+(defun azlle/avy-action-teleport-whole-line (pt)
+  "Move the whole line at PT here."
+  (azlle/avy-action-kill-whole-line pt)
+  (save-excursion (yank))
+  t)
+
+(defun azlle/avy-action-mark-to-char (pt)
+  "Activate the region from point to PT."
+  (activate-mark)
+  (goto-char pt))
+
+(defun azlle/avy-action-flyspell (pt)
+  "Auto-correct the word at PT, staying where we are."
+  (save-excursion
+    (goto-char pt)
+    (when (require 'flyspell nil t)
+      (flyspell-auto-correct-word)))
+  (azlle/avy--return)
+  t)
+
+(defun azlle/dictionary-search-dwim (&optional arg)
+  "Look up the word at point, or the region if active.
+With prefix ARG, ask for the word to look up."
+  (interactive "P")
+  (cond (arg (dictionary-search nil))
+        ((use-region-p)
+         (dictionary-search (buffer-substring-no-properties
+                             (region-beginning) (region-end))))
+        ((thing-at-point 'word) (dictionary-lookup-definition))
+        (t (dictionary-search nil))))
+
+(defun azlle/avy-action-define (pt)
+  "Look up the word at PT in the dictionary."
+  (save-excursion
+    (goto-char pt)
+    (azlle/dictionary-search-dwim))
+  (azlle/avy--return)
+  t)
+
+(defun azlle/avy-action-describe (pt)
+  "Describe the symbol at PT (stand-in for the article's helpful)."
+  (unwind-protect
+      (save-excursion
+        (goto-char pt)
+        (when-let* ((sym (symbol-at-point)))
+          (describe-symbol sym)))
+    (azlle/avy--return))
+  t)
+
+(defun azlle/avy-action-embark (pt)
+  "Run `embark-act' on the target at PT, staying where we are."
+  (unwind-protect
+      (save-excursion
+        (goto-char pt)
+        (embark-act))
+    (azlle/avy--return))
+  t)
+
+(setup (:package avy)
+  (:when-loaded
+    ;; ディスパッチキー(k K w W y Y t T z x X n m i SPC ; = H o)を避けたヒント文字
+    (setopt avy-keys '(?a ?s ?d ?f ?g ?h ?j ?l ?q ?e ?r ?u ?p ?c ?v ?b))
+    (setopt avy-all-windows t)
+    (setopt avy-single-candidate-jump nil)
+
+    ;; 既定で残すもの: x kill-move / X kill-stay / n copy / m mark / i ispell / z zap
+    (setf (alist-get ?k avy-dispatch-alist) #'avy-action-kill-stay
+          (alist-get ?K avy-dispatch-alist) #'azlle/avy-action-kill-whole-line
+          (alist-get ?w avy-dispatch-alist) #'avy-action-copy
+          (alist-get ?W avy-dispatch-alist) #'azlle/avy-action-copy-whole-line
+          (alist-get ?y avy-dispatch-alist) #'avy-action-yank
+          (alist-get ?Y avy-dispatch-alist) #'azlle/avy-action-yank-whole-line
+          (alist-get ?t avy-dispatch-alist) #'avy-action-teleport
+          (alist-get ?T avy-dispatch-alist) #'azlle/avy-action-teleport-whole-line
+          (alist-get ?\s avy-dispatch-alist) #'azlle/avy-action-mark-to-char
+          (alist-get ?\; avy-dispatch-alist) #'azlle/avy-action-flyspell
+          (alist-get ?= avy-dispatch-alist) #'azlle/avy-action-define
+          (alist-get ?H avy-dispatch-alist) #'azlle/avy-action-describe
+          (alist-get ?o avy-dispatch-alist) #'azlle/avy-action-embark)))
+
+(setup dictionary
+  (:when-loaded
+    ;; ローカルにdictdは無いので、毎回の接続先確認を省いてdict.orgに直行する
+    (setopt dictionary-server "dict.org")))
+#+END_SRC
+
+** embark
+- avyのActの受け皿。avyで選んだ地点(o)でも、カーソル位置(C-o)でも、そこにある物に応じた操作メニューを出す
+#+BEGIN_SRC emacs-lisp
+(setup (:package embark))
 #+END_SRC
 
 * Note
