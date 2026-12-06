@@ -132,6 +132,8 @@
               ffmpeg-headless
               gcc
               gdb
+              jdt-language-server # eglot (Java)
+              nil # eglot (Nix)
               skkDictionaries.l
               vips
               wl-clipboard
