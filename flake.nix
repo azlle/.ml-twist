@@ -128,6 +128,7 @@
               adwaita-icon-theme
               adwaita-icon-theme-legacy
               (aspellWithDicts (d: [ d.en ])) # flyspell
+              claude-agent-acp # agent-shell (Claude Code)
               clang-tools
               ffmpeg-headless
               gcc
