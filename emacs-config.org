@@ -526,7 +526,10 @@ their own, with a blank line before each one but the first."
 * Editor
 ** emacs
 #+BEGIN_SRC emacs-lisp
-(set-locale-environment "ja_JP.UTF-8")
+;; ja_JP.UTF-8 だと East Asian Ambiguous Width 文字が幅 2 扱いになり、
+;; 幅 1 で描画する端末エミュレータ (TUI) とズレるため UTF-8 を使う
+(set-language-environment "UTF-8")
+(prefer-coding-system 'utf-8)
 
 (setopt display-line-numbers-type 'relative)
 (setopt kill-whole-line t)
