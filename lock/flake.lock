@@ -1,5 +1,37 @@
 {
   "nodes": {
+    "acp": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1795263077,
+        "narHash": "sha256-M+Y3tkHHVoT993uZcgaKogLBZOwmjIzSauylVedxfKA=",
+        "owner": "xenodium",
+        "repo": "acp.el",
+        "rev": "041470ecff003630e03f061584d41071c36f0124",
+        "type": "github"
+      },
+      "original": {
+        "owner": "xenodium",
+        "repo": "acp.el",
+        "type": "github"
+      }
+    },
+    "agent-shell": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796683089,
+        "narHash": "sha256-mZd42uSulxvDk1sJ50mvnBy+GAI4L2TV5r2mSytGFig=",
+        "owner": "xenodium",
+        "repo": "agent-shell",
+        "rev": "3e8146741da283f2795bcec87e42350a9e90c3be",
+        "type": "github"
+      },
+      "original": {
+        "owner": "xenodium",
+        "repo": "agent-shell",
+        "type": "github"
+      }
+    },
     "au-themes": {
       "flake": false,
       "locked": {
@@ -61,22 +93,6 @@
       "original": {
         "owner": "skk-dev",
         "repo": "ddskk",
-        "type": "github"
-      }
-    },
-    "claude-code": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1777579222,
-        "narHash": "sha256-5QJrWIu4EgnHcOqMwlrs2JBBx7aI9OaSJswesr6Apfk=",
-        "owner": "stevemolitor",
-        "repo": "claude-code.el",
-        "rev": "03199df8b3a1e9cd4857f0851f7a912ba524aff3",
-        "type": "github"
-      },
-      "original": {
-        "owner": "stevemolitor",
-        "repo": "claude-code.el",
         "type": "github"
       }
     },
@@ -301,22 +317,6 @@
       "original": {
         "owner": "abo-abo",
         "repo": "hydra",
-        "type": "github"
-      }
-    },
-    "inheritenv": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1732024534,
-        "narHash": "sha256-qzM7uepVOTQyxJmngiePHVXFdeOw59wGvwiKl3xEDT4=",
-        "owner": "purcell",
-        "repo": "inheritenv",
-        "rev": "b9e67cc20c069539698a9ac54d0e6cc11e616c6f",
-        "type": "github"
-      },
-      "original": {
-        "owner": "purcell",
-        "repo": "inheritenv",
         "type": "github"
       }
     },
@@ -562,11 +562,12 @@
     },
     "root": {
       "inputs": {
+        "acp": "acp",
+        "agent-shell": "agent-shell",
         "au-themes": "au-themes",
         "avy": "avy",
         "ccc": "ccc",
         "cdb": "cdb",
-        "claude-code": "claude-code",
         "compat": "compat",
         "cond-let": "cond-let",
         "consult": "consult",
@@ -581,7 +582,6 @@
         "gcmh": "gcmh",
         "ghostel": "ghostel",
         "hydra": "hydra",
-        "inheritenv": "inheritenv",
         "llama": "llama",
         "lv": "lv",
         "magit": "magit",
@@ -598,6 +598,7 @@
         "org-superstar": "org-superstar",
         "puni": "puni",
         "setup": "setup",
+        "shell-maker": "shell-maker",
         "twist": "twist",
         "vertico": "vertico",
         "vundo": "vundo",
@@ -620,6 +621,22 @@
       "original": {
         "type": "git",
         "url": "https://codeberg.org/pkal/setup.el"
+      }
+    },
+    "shell-maker": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1795517971,
+        "narHash": "sha256-pro1UiOt8hX7ykXIRRoss8v+frEhsiEV/We/6xl37UU=",
+        "owner": "xenodium",
+        "repo": "shell-maker",
+        "rev": "6745635b4f5e62c3fe07a0f09b8dd4d92b79839d",
+        "type": "github"
+      },
+      "original": {
+        "owner": "xenodium",
+        "repo": "shell-maker",
+        "type": "github"
       }
     },
     "twist": {

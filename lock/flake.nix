@@ -1,6 +1,18 @@
 {
   description = "THIS IS AN AUTO-GENERATED FILE. PLEASE DON'T EDIT IT MANUALLY.";
   inputs = {
+    acp = {
+      flake = false;
+      owner = "xenodium";
+      repo = "acp.el";
+      type = "github";
+    };
+    agent-shell = {
+      flake = false;
+      owner = "xenodium";
+      repo = "agent-shell";
+      type = "github";
+    };
     au-themes = {
       flake = false;
       owner = "szymonwilczek";
@@ -23,12 +35,6 @@
       flake = false;
       owner = "skk-dev";
       repo = "ddskk";
-      type = "github";
-    };
-    claude-code = {
-      flake = false;
-      owner = "stevemolitor";
-      repo = "claude-code.el";
       type = "github";
     };
     compat = {
@@ -112,12 +118,6 @@
       flake = false;
       owner = "abo-abo";
       repo = "hydra";
-      type = "github";
-    };
-    inheritenv = {
-      flake = false;
-      owner = "purcell";
-      repo = "inheritenv";
       type = "github";
     };
     llama = {
@@ -214,6 +214,12 @@
       flake = false;
       type = "git";
       url = "https://codeberg.org/pkal/setup.el";
+    };
+    shell-maker = {
+      flake = false;
+      owner = "xenodium";
+      repo = "shell-maker";
+      type = "github";
     };
     twist = {
       flake = false;
