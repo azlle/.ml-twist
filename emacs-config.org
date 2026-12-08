@@ -32,46 +32,31 @@
 #+BEGIN_SRC emacs-lisp
 (eval-when-compile
   (require 'setup)
-  (require 'cl-lib)
 
-  ;; From https://www.emacswiki.org/emacs/SetupEl#h5o-4
-  (defmacro defsetup (name signature &rest body)
-    "Shorthand for `setup-define'.
-NAME is the name of the local macro.  SIGNATURE is used as the
-argument list for FN.  If BODY starts with a string, use this as
-the value for :documentation.  Any following keywords are passed
-as OPTS to `setup-define'."
-    (declare (debug defun))
-    (let (opts)
-      (when (stringp (car body))
-        (setq opts (nconc (list :documentation (pop body)) opts)))
-      (while (keywordp (car body))
-        (let* ((prop (pop body))
-               (val `',(pop body)))
-          (setq opts (nconc (list prop val) opts))))
-      `(setup-define ,name
-         (cl-function (lambda ,signature ,@body))
-         ,@opts)))
-
-  ;; The following are adapted from akirak/emacs-config
-  ;; (MIT, Copyright (C) 2023-2025 Akira Komamura)
+  ;; Adapted from akirak/emacs-config (MIT, Copyright (C) 2023-2025 Akira Komamura)
   ;; https://github.com/akirak/emacs-config/blob/master/emacs-config.org
-  (defsetup :package (package)
-    "Fake installation of PACKAGE."
+  ;; `cl-lib' / `cl-function' を起動時に読み込まないよう素の `setup-define' で定義する
+  (setup-define :package
+    (lambda (_package) nil)
+    :documentation "Fake installation of PACKAGE."
     :repeatable t
-    :shorthand cadr)
+    :shorthand 'cadr)
 
-  (defsetup :repeat (keymap &rest commands)
-    "Set the repeat map of commands."
-    :indent 1
-    (dolist (cmd commands)
-      (put cmd 'repeat-map keymap))))
+  (setup-define :repeat
+    (lambda (keymap &rest commands)
+      (dolist (cmd commands)
+        (put cmd 'repeat-map keymap)))
+    :documentation "Set the repeat map of commands."
+    :indent 1))
 #+END_SRC
 
 ** twist
 #+BEGIN_SRC emacs-lisp
 (setup (:package twist)
-  (add-hook 'emacs-startup-hook #'twist-watch-mode))
+  ;; 初回描画をブロックしないよう、起動後のアイドル時にファイル監視を開始する
+  (add-hook 'emacs-startup-hook
+            (lambda ()
+              (run-with-idle-timer 1 nil #'twist-watch-mode))))
 #+END_SRC
 
 * Keybindings
@@ -301,31 +286,42 @@ Only the label is shortened; the menu item still opens the full path."
     (let* ((parts (split-string path "/"))
            ;; Index of the last non-empty part: a project root ends with
            ;; "/", leaving a trailing "" that isn't a real component.
-           (last (cl-position-if-not #'string-empty-p parts :from-end t)))
-      (cl-loop for i from 0 below (or last 0)
-               for part = (nth i parts)
-               while (> (string-pixel-width (string-join parts "/")) max-px)
-               unless (member part '("" "~"))
-               do (setf (nth i parts)
-                        (substring part 0 (min (length part)
-                                               (if (string-prefix-p "." part) 2 1)))))
+           (last 0)
+           (idx 0)
+           (i 0))
+      (dolist (p parts)
+        (unless (string-empty-p p)
+          (setq last idx))
+        (setq idx (1+ idx)))
+      (while (and (< i last)
+                  (> (string-pixel-width (string-join parts "/")) max-px))
+        (let ((part (nth i parts)))
+          (unless (member part '("" "~"))
+            (setcar (nthcdr i parts)
+                    (substring part 0 (min (length part)
+                                           (if (string-prefix-p "." part) 2 1))))))
+        (setq i (1+ i)))
       (string-join parts "/")))
 
   (defun my/enlight-menu-sections ()
-    (let ((max-px (min (* my/enlight-menu-max-width (frame-char-width))
-                       (window-body-width (selected-window) t))))
-      (cl-flet ((label (path) (my/enlight-shorten-path (abbreviate-file-name path) max-px)))
-        (seq-remove
-         (lambda (section) (null (cdr section)))
-         `(("Recent Files"
-            ,@(cl-loop for file in (seq-take recentf-list 5)
-                       for i from 1
-                       collect (list (label file)
-                                     `(find-file ,file)
-                                     (number-to-string i))))
-           ("Projects"
-            ,@(cl-loop for root in (seq-take (project-known-project-roots) 5)
-                       collect (list (label root) `(dired ,root)))))))))
+    (let* ((max-px (min (* my/enlight-menu-max-width (frame-char-width))
+                        (window-body-width (selected-window) t)))
+           (label (lambda (path)
+                    (my/enlight-shorten-path (abbreviate-file-name path) max-px)))
+           (recent-items nil)
+           (project-items nil)
+           (i 0))
+      (dolist (file (seq-take (bound-and-true-p recentf-list) 5))
+        (setq i (1+ i))
+        (push (list (funcall label file) `(find-file ,file) (number-to-string i))
+              recent-items))
+      (dolist (root (seq-take (project-known-project-roots) 5))
+        (push (list (funcall label root) `(dired ,root))
+              project-items))
+      (seq-remove
+       (lambda (section) (null (cdr section)))
+       `(("Recent Files" ,@(nreverse recent-items))
+         ("Projects" ,@(nreverse project-items))))))
 
   (defun my/enlight-menu-lines ()
     "Menu lines, re-laid-out from a single `enlight-menu' call.
@@ -403,6 +399,9 @@ their own, with a blank line before each one but the first."
   (defun my/enlight-refresh ()
     (require 'enlight)
     (require 'project)
+    ;; recentf-mode は遅延有効化しているため、初回表示時だけ recentf.eld を直接読む (0.16ms)
+    (unless (bound-and-true-p recentf-list)
+      (load (locate-user-emacs-file "recentf.eld") t t))
     (setq enlight-content (my/enlight-build-content)))
 
   (defun my/enlight-rerender (&optional frame)
@@ -446,11 +445,11 @@ their own, with a blank line before each one but the first."
   (setq corfu-auto-delay 0.0)
   (setq corfu-auto-prefix 1)
   (setq corfu-cycle t)
-  (:with-map corfu-map
-    (:bind "C-n" corfu-next
-           "C-p" corfu-previous
-           "C-f" corfu-insert))
-  (global-corfu-mode))
+  (:when-loaded
+    (:with-map corfu-map
+      (:bind "C-n" corfu-next
+             "C-p" corfu-previous
+             "C-f" corfu-insert))))
 
 (setup corfu-history
   (with-eval-after-load 'corfu
@@ -492,15 +491,30 @@ their own, with a blank line before each one but the first."
 ** vertico/orderless/consult
 #+BEGIN_SRC emacs-lisp
 ;; --- 1. 履歴の保存設定 (recentf) ---
-(recentf-mode 1)
+;; recentf.el はメニューバー用の tree-widget / wid-edit を即時 require する (~7.4ms) ため、
+;; 最初のファイルオープン / アイドル時 / consult-recent-file 呼び出しまで遅延する
 (setq recentf-max-saved-items 2000)
+
+(defun my/recentf-enable (&rest _)
+  (remove-hook 'find-file-hook #'my/recentf-enable)
+  (advice-remove 'consult-recent-file #'my/recentf-enable)
+  (unless (bound-and-true-p recentf-mode)
+    (let ((inhibit-message t))
+      (recentf-mode 1))
+    (when buffer-file-name
+      (recentf-track-opened-file))))
+
+(add-hook 'find-file-hook #'my/recentf-enable -10)
+(advice-add 'consult-recent-file :before #'my/recentf-enable)
+(add-hook 'emacs-startup-hook
+          (lambda ()
+            (run-with-idle-timer 1 nil #'my/recentf-enable)))
 
 ;; --- 2. Vertico (一覧表示のUI) ---
 (setup (:package vertico)
   ;; 候補の表示行数。max-mini-window-height は vertico 側で 1.0 に
   ;; 上書きされるので、この値がそのままミニバッファの高さになる
-  (setq vertico-count 20)
-  (vertico-mode))
+  (setq vertico-count 20))
 
 ;; --- 3. Orderless (高度な絞り込み) ---
 (setup (:package orderless)
@@ -519,8 +533,7 @@ their own, with a blank line before each one but the first."
 #+BEGIN_SRC emacs-lisp
 (setup (:package marginalia)
   (setq marginalia-separator " │ ")
-  (keymap-set minibuffer-local-map "M-A" #'marginalia-cycle)
-  (marginalia-mode))
+  (keymap-set minibuffer-local-map "M-A" #'marginalia-cycle))
 #+END_SRC
 
 * Editor
@@ -546,8 +559,16 @@ their own, with a blank line before each one but the first."
 (setq read-process-output-max (* 1024 1024))
 
 (global-display-line-numbers-mode t)
-(repeat-mode 1)
-(electric-pair-mode 1)
+
+;; 補完・編集系マイナーモードは最初のキー入力直前に 1 度だけ有効化する (~5.5ms 削減)
+(defun my/enable-interactive-modes ()
+  (remove-hook 'pre-command-hook #'my/enable-interactive-modes)
+  (global-corfu-mode 1)
+  (vertico-mode 1)
+  (marginalia-mode 1)
+  (repeat-mode 1)
+  (electric-pair-mode 1))
+(add-hook 'pre-command-hook #'my/enable-interactive-modes)
 ;; default face のフォントは early-init.org の `default-frame-alist' で指定している
 
 ;; ;; japanese-jisx0208, japanese-jisx0213.2004-1
@@ -1132,19 +1153,22 @@ With prefix ARG, ask for the word to look up."
     (setq avy-single-candidate-jump nil)
 
     ;; 既定で残すもの: x kill-move / X kill-stay / n copy / m mark / i ispell / z zap
-    (setf (alist-get ?k avy-dispatch-alist) #'avy-action-kill-stay
-          (alist-get ?K avy-dispatch-alist) #'azlle/avy-action-kill-whole-line
-          (alist-get ?w avy-dispatch-alist) #'avy-action-copy
-          (alist-get ?W avy-dispatch-alist) #'azlle/avy-action-copy-whole-line
-          (alist-get ?y avy-dispatch-alist) #'avy-action-yank
-          (alist-get ?Y avy-dispatch-alist) #'azlle/avy-action-yank-whole-line
-          (alist-get ?t avy-dispatch-alist) #'avy-action-teleport
-          (alist-get ?T avy-dispatch-alist) #'azlle/avy-action-teleport-whole-line
-          (alist-get ?\s avy-dispatch-alist) #'azlle/avy-action-mark-to-char
-          (alist-get ?\; avy-dispatch-alist) #'azlle/avy-action-flyspell
-          (alist-get ?= avy-dispatch-alist) #'azlle/avy-action-define
-          (alist-get ?H avy-dispatch-alist) #'azlle/avy-action-describe
-          (alist-get ?o avy-dispatch-alist) #'azlle/avy-action-embark)))
+    ;; `setf' を使うと eager macroexpansion で gv.el が起動時ロードされるため assq-delete-all で更新する
+    (dolist (entry '((?k  . avy-action-kill-stay)
+                     (?K  . azlle/avy-action-kill-whole-line)
+                     (?w  . avy-action-copy)
+                     (?W  . azlle/avy-action-copy-whole-line)
+                     (?y  . avy-action-yank)
+                     (?Y  . azlle/avy-action-yank-whole-line)
+                     (?t  . avy-action-teleport)
+                     (?T  . azlle/avy-action-teleport-whole-line)
+                     (?\s . azlle/avy-action-mark-to-char)
+                     (?\; . azlle/avy-action-flyspell)
+                     (?=  . azlle/avy-action-define)
+                     (?H  . azlle/avy-action-describe)
+                     (?o  . azlle/avy-action-embark)))
+      (setq avy-dispatch-alist
+            (cons entry (assq-delete-all (car entry) avy-dispatch-alist))))))
 
 (setup dictionary
   (:when-loaded
@@ -1447,12 +1471,14 @@ With prefix ARG, ask for the word to look up."
 
 ** HyperlinkをWSL環境でも開けるように
 #+BEGIN_SRC emacs-lisp
-(when (file-exists-p "/mnt/c/Windows/System32/cmd.exe")
-  (setq browse-url-browser-function
-        (lambda (url &rest args)
-          (let ((escaped-url (replace-regexp-in-string "&" "^&" url)))
-            (call-process "/mnt/c/Windows/System32/cmd.exe" nil 0 nil
-                          "/c" "start" "" escaped-url)))))
+;; 起動時の 9P stat (~0.8ms) を避けるため browse-url ロード時に遅延判定する
+(with-eval-after-load 'browse-url
+  (when (file-exists-p "/mnt/c/Windows/System32/cmd.exe")
+    (setq browse-url-browser-function
+          (lambda (url &rest _args)
+            (let ((escaped-url (replace-regexp-in-string "&" "^&" url)))
+              (call-process "/mnt/c/Windows/System32/cmd.exe" nil 0 nil
+                            "/c" "start" "" escaped-url))))))
 #+END_SRC
 
 ** toggle-ghostel-window
