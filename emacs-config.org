@@ -191,14 +191,14 @@ as OPTS to `setup-define'."
 ** moody
 #+BEGIN_SRC emacs-lisp
 (setup (:package moody)
-  (setopt x-underline-at-descent-line t)
-  ;; 既定値の計算は font-info でフォントを検索し直すので、先に同じ値を入れておく
-  (when (display-graphic-p)
+  ;; moody のタブは XPM 画像なので、GUI かつ XPM 対応環境でのみ有効にする
+  ;; (GUI ビルドを -nw で起動した場合、image-type-available-p だけだと t になる)
+  (when (and (display-graphic-p) (image-type-available-p 'xpm))
+    (setopt x-underline-at-descent-line t)
+    ;; 既定値の計算は font-info でフォントを検索し直すので、先に同じ値を入れておく
     (setq moody-mode-line-height
-          (* 2 (font-get (face-attribute 'default :font) :size))))
-  (:require moody)
-  ;; moody のタブは XPM 画像なので、XPM を使えない nox 版では mode-line を置き換えない
-  (when (image-type-available-p 'xpm)
+          (* 2 (font-get (face-attribute 'default :font) :size)))
+    (require 'moody)
     (moody-replace-mode-line-buffer-identification)
     ;; (moody-replace-vc-mode)
     (moody-replace-eldoc-minibuffer-message-function)))
@@ -580,17 +580,13 @@ their own, with a blank line before each one but the first."
                              tabs
                              spaces
                              empty
-                             space-mark
-                             tab-mark))
+                             space-mark))
 
+  ;; UTF-8 環境の TUI では □ (U+25A1) が 1 列幅になるため、全角スペース (2 列) と
+  ;; 見た目の幅を揃えるために TUI のみ後ろへ半角スペースを補う。
+  ;; tab-mark は tab-width 2 の奇数カラムで 3 列に膨らむため無効化し、tabs face で可視化する。
   (setopt whitespace-display-mappings
-          '((space-mark ?\u3000 [?\u25a1])
-            ;; WARNING: the mapping below has a problem.
-            ;; When a TAB occupies exactly one column, it will display the
-            ;; character ?\xBB at that column followed by a TAB which goes to
-            ;; the next TAB column.
-            ;; If this is a problem for you, please, comment the line below.
-            (tab-mark ?\t [?\u00BB ?\t] [?\\ ?\t])))
+          `((space-mark ?\u3000 ,(if (display-graphic-p) [?\u25a1] [?\u25a1 ?\s]))))
 
   (setopt whitespace-space-regexp "\\(\u3000+\\)")
   (setopt whitespace-trailing-regexp "\\([ \u00A0]+\\)$")
@@ -909,6 +905,7 @@ their own, with a blank line before each one but the first."
     (setopt ghostel-kill-buffer-on-exit t)
     (setopt ghostel-ssh-install-terminfo t)
     (keymap-set ghostel-mode-map "C-c C-k" #'azlle/ghostel-kill)
+    (add-hook 'ghostel-mode-hook (lambda () (display-line-numbers-mode -1)))
     (add-hook 'kill-buffer-hook
               (lambda ()
                 (when (eq major-mode 'ghostel-mode)
