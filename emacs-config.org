@@ -924,7 +924,9 @@ their own, with a blank line before each one but the first."
   ;; どちらのバイナリも home.packages / .ml-nix 側で PATH に入れている
   (setopt agent-shell-agent-configs
           '(agent-shell-anthropic-make-claude-code-config
-            agent-shell-antigravity-make-agent-config)))
+            agent-shell-antigravity-make-agent-config))
+  (setopt agent-shell-antigravity-default-config-options
+          '(("mode" . "auto"))))
 #+END_SRC
 
 * Editing
