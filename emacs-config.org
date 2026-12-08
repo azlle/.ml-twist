@@ -917,6 +917,9 @@ their own, with a blank line before each one but the first."
 ** agent-shell
 #+BEGIN_SRC emacs-lisp
 (setup (:package agent-shell)
+  ;; WSL2 や SSH 先など polkit のアクティブセッションがない環境では
+  ;; logind の D-Bus スリープ抑止が Permission denied になるため無効化する
+  (setopt agent-shell-inhibit-system-sleep nil)
   ;; 選択肢を Claude Code (claude-agent-acp) と Antigravity (agy acp) に絞る。
   ;; どちらのバイナリも home.packages / .ml-nix 側で PATH に入れている
   (setopt agent-shell-agent-configs
