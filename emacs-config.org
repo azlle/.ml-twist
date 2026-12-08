@@ -194,7 +194,7 @@ as OPTS to `setup-define'."
   ;; moody のタブは XPM 画像なので、GUI かつ XPM 対応環境でのみ有効にする
   ;; (GUI ビルドを -nw で起動した場合、image-type-available-p だけだと t になる)
   (when (and (display-graphic-p) (image-type-available-p 'xpm))
-    (setopt x-underline-at-descent-line t)
+    (setq x-underline-at-descent-line t)
     ;; 既定値の計算は font-info でフォントを検索し直すので、先に同じ値を入れておく
     (setq moody-mode-line-height
           (* 2 (font-get (face-attribute 'default :font) :size)))
@@ -207,14 +207,13 @@ as OPTS to `setup-define'."
 ** enlight
 #+BEGIN_SRC emacs-lisp
 (setup (:package enlight)
-  (:require enlight)
-  (require 'project)
   (setq inhibit-startup-message t)
   ;; We do all centering ourselves below; enlight's own centering measures
   ;; the banner image (a single character with a `display' override) as
   ;; 1 column wide / 1 line tall, ignoring its actual pixel dimensions.
-  (setopt enlight-center-horizontally nil)
-  (setopt enlight-center-vertically nil)
+  (setq enlight-center-horizontally nil)
+  (setq enlight-center-vertically nil)
+  (setq enlight-content "")
 
   (defvar my/enlight-footer-messages
     '("「君らにはもう 二度と危険ってやつは訪れない」"
@@ -402,7 +401,9 @@ their own, with a blank line before each one but the first."
       (concat (make-string top-pad ?\n) (string-join lines "\n"))))
 
   (defun my/enlight-refresh ()
-    (customize-set-variable 'enlight-content (my/enlight-build-content)))
+    (require 'enlight)
+    (require 'project)
+    (setq enlight-content (my/enlight-build-content)))
 
   (defun my/enlight-rerender (&optional frame)
     (when (get-buffer-window "*enlight*" (or frame t))
@@ -418,15 +419,14 @@ their own, with a blank line before each one but the first."
     ;; Emacs falls back to when nothing was requested on the command
     ;; line.
     (when (eq (current-buffer) (get-buffer "*scratch*"))
-      ;; `enlight' computes vertical centering from the *enlight*
-      ;; window's height, but that window doesn't exist yet on the
-      ;; first call (the buffer isn't shown anywhere until
-      ;; `enlight-open' below pops it up). Re-render once it actually
-      ;; has a window to measure.
-      (enlight-open)
-      (my/enlight-rerender)))
+      ;; `enlight-open' switches to `*enlight*' (disabling line numbers via
+      ;; `enlight-mode-hook') and its `:after' advice builds the content once
+      ;; using the actual window dimensions.
+      (enlight-open)))
 
-  (add-hook 'after-init-hook #'my/enlight-refresh)
+  (with-eval-after-load 'enlight
+    (advice-add 'enlight-open :after (lambda (&rest _) (my/enlight-rerender))))
+
   (add-hook 'emacs-startup-hook #'my/enlight-show)
   (add-hook 'window-size-change-functions #'my/enlight-rerender)
   (add-hook 'enlight-mode-hook
@@ -442,10 +442,10 @@ their own, with a blank line before each one but the first."
 ** corfu
 #+BEGIN_SRC emacs-lisp
 (setup (:package corfu)
-  (setopt corfu-auto t)
-  (setopt corfu-auto-delay 0.0)
-  (setopt corfu-auto-prefix 1)
-  (setopt corfu-cycle t)
+  (setq corfu-auto t)
+  (setq corfu-auto-delay 0.0)
+  (setq corfu-auto-prefix 1)
+  (setq corfu-cycle t)
   (:with-map corfu-map
     (:bind "C-n" corfu-next
            "C-p" corfu-previous
@@ -499,13 +499,13 @@ their own, with a blank line before each one but the first."
 (setup (:package vertico)
   ;; 候補の表示行数。max-mini-window-height は vertico 側で 1.0 に
   ;; 上書きされるので、この値がそのままミニバッファの高さになる
-  (setopt vertico-count 20)
+  (setq vertico-count 20)
   (vertico-mode))
 
 ;; --- 3. Orderless (高度な絞り込み) ---
 (setup (:package orderless)
-  (setopt completion-styles '(orderless basic))
-  (setopt completion-category-overrides '((file (styles basic partial-completion)))))
+  (setq completion-styles '(orderless basic))
+  (setq completion-category-overrides '((file (styles basic partial-completion)))))
 
 ;; --- 4. Consult (履歴検索とプレビュー) ---
 (setup (:package consult)
@@ -518,7 +518,7 @@ their own, with a blank line before each one but the first."
 - 補完候補の右側に注釈を出す
 #+BEGIN_SRC emacs-lisp
 (setup (:package marginalia)
-  (setopt marginalia-separator " │ ")
+  (setq marginalia-separator " │ ")
   (keymap-set minibuffer-local-map "M-A" #'marginalia-cycle)
   (marginalia-mode))
 #+END_SRC
@@ -531,18 +531,20 @@ their own, with a blank line before each one but the first."
 (set-language-environment "UTF-8")
 (prefer-coding-system 'utf-8)
 
-(setopt display-line-numbers-type 'relative)
-(setopt kill-whole-line t)
-(setopt indent-tabs-mode nil)
-(setopt tab-width 2)
-(setopt use-short-answers t)
-(setopt make-backup-files nil)
-(setopt backup-inhibited nil)
-(setopt create-lockfiles nil)
-(setopt read-process-output-max (* 1024 1024))
+;; `setopt' は cus-edit.el の autoload マクロのため、init.el 内に 1 箇所でもあると
+;; ロード時の eager macroexpansion で cus-edit / wid-edit / cus-load 等 (~11ms) を
+;; 読み込んでしまう。通常の設定は setq / setq-default、カスタム setter が必要な
+;; 遅延ブロック内の変数だけは関数版の customize-set-variable を使う
+(setq display-line-numbers-type 'relative)
+(setq kill-whole-line t)
+(setq-default indent-tabs-mode nil)
+(setq-default tab-width 2)
+(setq use-short-answers t)
+(setq make-backup-files nil)
+(setq backup-inhibited nil)
+(setq create-lockfiles nil)
+(setq read-process-output-max (* 1024 1024))
 
-(add-to-list 'default-frame-alist '(undecorated . t))
-(set-frame-parameter nil 'undecorated t)
 (global-display-line-numbers-mode t)
 (repeat-mode 1)
 (electric-pair-mode 1)
@@ -567,30 +569,30 @@ their own, with a blank line before each one but the first."
 ** gcmh
 #+BEGIN_SRC emacs-lisp
 (setup (:package gcmh)
-  (setopt gcmh-verbose init-file-debug)
-  (setopt gcmh-high-cons-threshold (* 128 1024 1024))
+  (setq gcmh-verbose init-file-debug)
+  (setq gcmh-high-cons-threshold (* 128 1024 1024))
   (add-hook 'after-init-hook #'gcmh-mode))
 #+END_SRC
 
 ** whitespace
 #+BEGIN_SRC emacs-lisp
 (setup whitespace
-  (setopt whitespace-style '(face
-                             trailing
-                             tabs
-                             spaces
-                             empty
-                             space-mark))
+  (setq whitespace-style '(face
+                           trailing
+                           tabs
+                           spaces
+                           empty
+                           space-mark))
 
   ;; UTF-8 環境の TUI では □ (U+25A1) が 1 列幅になるため、全角スペース (2 列) と
   ;; 見た目の幅を揃えるために TUI のみ後ろへ半角スペースを補う。
   ;; tab-mark は tab-width 2 の奇数カラムで 3 列に膨らむため無効化し、tabs face で可視化する。
-  (setopt whitespace-display-mappings
-          `((space-mark ?\u3000 ,(if (display-graphic-p) [?\u25a1] [?\u25a1 ?\s]))))
+  (setq whitespace-display-mappings
+        `((space-mark ?\u3000 ,(if (display-graphic-p) [?\u25a1] [?\u25a1 ?\s]))))
 
-  (setopt whitespace-space-regexp "\\(\u3000+\\)")
-  (setopt whitespace-trailing-regexp "\\([ \u00A0]+\\)$")
-  (setopt whitespace-action '(auto-cleanup))
+  (setq whitespace-space-regexp "\\(\u3000+\\)")
+  (setq whitespace-trailing-regexp "\\([ \u00A0]+\\)$")
+  (setq whitespace-action '(auto-cleanup))
 
   ;; 起動を速くするため、最初にファイルを開くまで有効化しない
   (defun my/whitespace-enable ()
@@ -618,18 +620,18 @@ their own, with a blank line before each one but the first."
 
 (with-eval-after-load 'dired
 (setup dired
-  (setopt dired-listing-switches "-ahl --group-directories-first")
-  (setopt dired-vc-rename-file t)
-  (setopt dired-recursive-copies 'always)
-  (setopt dired-recursive-deletes 'top)
-  (setopt dired-mouse-drag-files t) ; Shiftキーと併用でMoveできるらしい
+  (setq dired-listing-switches "-ahl --group-directories-first")
+  (setq dired-vc-rename-file t)
+  (setq dired-recursive-copies 'always)
+  (setq dired-recursive-deletes 'top)
+  (customize-set-variable 'dired-mouse-drag-files t) ; Shiftキーと併用でMoveできるらしい
   (add-hook 'dired-mode-hook (lambda () (display-line-numbers-mode -1))))
 #+END_SRC
 
 ** wdired
 #+BEGIN_SRC emacs-lisp
 (require 'wdired)
-(setopt wdired-allow-to-change-permissions 'advanced)
+(setq wdired-allow-to-change-permissions 'advanced)
 (define-key dired-mode-map (kbd "C-x C-q") nil)
 (define-key dired-mode-map (kbd "r") 'dired-toggle-read-only)
 #+END_SRC
@@ -687,13 +689,13 @@ their own, with a blank line before each one but the first."
 
 *** attributes / mode-line / layout
 #+BEGIN_SRC emacs-lisp
-  (setopt dirvish-attributes
-          '(nerd-icons file-time file-size collapse subtree-state vc-state))
+  (setq dirvish-attributes
+        '(nerd-icons file-time file-size collapse subtree-state vc-state))
 
-  (setopt dirvish-mode-line-format
-          '(:left (sort " | " file-modes " | " symlink) :right (omit yank index)))
+  (setq dirvish-mode-line-format
+        '(:left (sort " | " file-modes " | " symlink) :right (omit yank index)))
 
-  (setopt dirvish-default-layout '(1 0.15 0.4))
+  (setq dirvish-default-layout '(1 0.15 0.4))
 #+END_SRC
 
 *** simple preview
@@ -722,7 +724,7 @@ their own, with a blank line before each one but the first."
 
 *** yank
 #+BEGIN_SRC emacs-lisp
-  (setopt dirvish-yank-sources 'all)
+  (setq dirvish-yank-sources 'all)
   (:with-map dirvish-mode-map
     (:bind "y" dirvish-yank-menu))
 #+END_SRC
@@ -738,18 +740,18 @@ their own, with a blank line before each one but the first."
 *** quick-access
 #+BEGIN_SRC emacs-lisp
   (with-eval-after-load 'dirvish-quick-access
-    (setopt dirvish-quick-access-entries
-            '(("h" "~/" "Home")
-              ("c" "~/.ml-twist/" "Emacs config (twist)")
-              ("d" "~/Documents/org-docs/denote/" "Denote")))))
+    (customize-set-variable
+     'dirvish-quick-access-entries
+     '(("h" "~/" "Home")
+       ("c" "~/.ml-twist/" "Emacs config (twist)")
+       ("d" "~/Documents/org-docs/denote/" "Denote")))))
 )
 #+END_SRC
 
 ** zoxide
 #+BEGIN_SRC emacs-lisp
 (setup (:package zoxide)
-  (:require zoxide)
-  (setopt zoxide-travel-callback-function #'dirvish))
+  (setq zoxide-travel-callback-function #'dirvish))
 (global-set-key (kbd "C-x j") 'zoxide-travel)
 #+END_SRC
 
@@ -909,12 +911,12 @@ their own, with a blank line before each one but the first."
 ** ghostel
 #+BEGIN_SRC emacs-lisp
 (setup (:package ghostel)
-  (setopt ghostel-module-directory (expand-file-name "ghostel/" user-emacs-directory))
-  (setopt ghostel-module-auto-install 'download)
+  (setq ghostel-module-directory (expand-file-name "ghostel/" user-emacs-directory))
+  (setq ghostel-module-auto-install 'download)
 
   (:when-loaded
-    (setopt ghostel-kill-buffer-on-exit t)
-    (setopt ghostel-ssh-install-terminfo t)
+    (setq ghostel-kill-buffer-on-exit t)
+    (setq ghostel-ssh-install-terminfo t)
     (keymap-set ghostel-mode-map "C-c C-k" #'azlle/ghostel-kill)
     (add-hook 'ghostel-mode-hook (lambda () (display-line-numbers-mode -1)))
     (add-hook 'kill-buffer-hook
@@ -930,27 +932,27 @@ their own, with a blank line before each one but the first."
 (setup (:package agent-shell)
   ;; WSL2 や SSH 先など polkit のアクティブセッションがない環境では
   ;; logind の D-Bus スリープ抑止が Permission denied になるため無効化する
-  (setopt agent-shell-inhibit-system-sleep nil)
+  (setq agent-shell-inhibit-system-sleep nil)
   ;; 選択肢を Claude Code (claude-agent-acp) と Antigravity (agy acp) に絞る。
   ;; どちらのバイナリも home.packages / .ml-nix 側で PATH に入れている
-  (setopt agent-shell-agent-configs
-          '(agent-shell-anthropic-make-claude-code-config
-            agent-shell-antigravity-make-agent-config))
-  (setopt agent-shell-preferred-agent-config '(preselect . antigravity))
-  (setopt agent-shell-antigravity-default-config-options
-          '(("mode" . "auto")))
+  (setq agent-shell-agent-configs
+        '(agent-shell-anthropic-make-claude-code-config
+          agent-shell-antigravity-make-agent-config))
+  (setq agent-shell-preferred-agent-config '(preselect . antigravity))
+  (setq agent-shell-antigravity-default-config-options
+        '(("mode" . "auto")))
   ;; 右側のサイドウィンドウに縦分割で表示し、チャットから開くファイルは
   ;; チャット画面を潰さず別ウィンドウで開く
-  (setopt agent-shell-display-action
-          '((display-buffer-in-side-window)
-            (side . right)
-            (window-width . 0.4)))
-  (setopt agent-shell-file-display-action
-          '((display-buffer-reuse-window
-             display-buffer-use-some-window
-             display-buffer-pop-up-window)
-            (inhibit-same-window . t)))
-  (setopt agent-shell-confirm-interrupt nil)
+  (setq agent-shell-display-action
+        '((display-buffer-in-side-window)
+          (side . right)
+          (window-width . 0.4)))
+  (setq agent-shell-file-display-action
+        '((display-buffer-reuse-window
+           display-buffer-use-some-window
+           display-buffer-pop-up-window)
+          (inhibit-same-window . t)))
+  (setq agent-shell-confirm-interrupt nil)
   (add-hook 'agent-shell-mode-hook (lambda () (display-line-numbers-mode -1))))
 #+END_SRC
 
@@ -967,34 +969,41 @@ their own, with a blank line before each one but the first."
 
 *** hydra-multiple-cursors
 #+BEGIN_SRC emacs-lisp
-(defhydra hydra-multiple-cursors (:hint nil)
-  "
+;; defhydra はマクロなので with-eval-after-load / eval-after-load 内でも
+;; ロード時の eager macroexpansion で hydra / lv / help-mode 等 (~8ms) を
+;; 読み込んでしまう。eval 経由で multiple-cursors 初回ロード時にだけ展開する
+(with-eval-after-load 'multiple-cursors
+  (require 'hydra)
+  (eval
+   '(defhydra hydra-multiple-cursors (:hint nil)
+      "
    Up^^             Down^^           Miscellaneous           % 2(mc/num-cursors) cursor%s(if (> (mc/num-cursors) 1) \"s\" \"\")
   ------------------------------------------------------------------
    [_p_]   Next     [_n_]   Next     [_l_] Edit lines  [_0_] Insert numbers
    [_P_]   Skip     [_N_]   Skip     [_a_] Mark all    [_A_] Insert letters
    [_M-p_] Unmark   [_M-n_] Unmark   [_s_] Search      [_q_] Quit
    [_|_] Align with input CHAR     [Click] Cursor at point"
-  ("l" mc/edit-lines :exit t)
-  ("a" mc/mark-all-like-this :exit t)
-  ("n" mc/mark-next-like-this)
-  ("N" mc/skip-to-next-like-this)
-  ("M-n" mc/unmark-next-like-this)
-  ("p" mc/mark-previous-like-this)
-  ("P" mc/skip-to-previous-like-this)
-  ("M-p" mc/unmark-previous-like-this)
-  ("|" mc/vertical-align)
-  ("s" mc/mark-all-in-region-regexp :exit t)
-  ("0" mc/insert-numbers :exit t)
-  ("A" mc/insert-letters :exit t)
-  ("<mouse-1>" mc/add-cursor-on-click)
-  ;; Help with click recognition in this hydra
-  ("<down-mouse-1>" ignore)
-  ("<drag-mouse-1>" ignore)
-  ("q" nil))
+      ("l" mc/edit-lines :exit t)
+      ("a" mc/mark-all-like-this :exit t)
+      ("n" mc/mark-next-like-this)
+      ("N" mc/skip-to-next-like-this)
+      ("M-n" mc/unmark-next-like-this)
+      ("p" mc/mark-previous-like-this)
+      ("P" mc/skip-to-previous-like-this)
+      ("M-p" mc/unmark-previous-like-this)
+      ("|" mc/vertical-align)
+      ("s" mc/mark-all-in-region-regexp :exit t)
+      ("0" mc/insert-numbers :exit t)
+      ("A" mc/insert-letters :exit t)
+      ("<mouse-1>" mc/add-cursor-on-click)
+      ;; Help with click recognition in this hydra
+      ("<down-mouse-1>" ignore)
+      ("<drag-mouse-1>" ignore)
+      ("q" nil))
+   t))
 
 (defun my/hydra-multiple-cursors ()
-  "Load multiple-cursors.el on first use, then show its hydra.
+  "Load multiple-cursors.el and define its hydra on first use, then show it.
 Needed because the hydra's hint string calls `mc/num-cursors'
 directly when rendering, before any head (which would otherwise
 autoload the package on its own) gets pressed."
@@ -1118,9 +1127,9 @@ With prefix ARG, ask for the word to look up."
 (setup (:package avy)
   (:when-loaded
     ;; ディスパッチキー(k K w W y Y t T z x X n m i SPC ; = H o)を避けたヒント文字
-    (setopt avy-keys '(?a ?s ?d ?f ?g ?h ?j ?l ?q ?e ?r ?u ?p ?c ?v ?b))
-    (setopt avy-all-windows t)
-    (setopt avy-single-candidate-jump nil)
+    (setq avy-keys '(?a ?s ?d ?f ?g ?h ?j ?l ?q ?e ?r ?u ?p ?c ?v ?b))
+    (setq avy-all-windows t)
+    (setq avy-single-candidate-jump nil)
 
     ;; 既定で残すもの: x kill-move / X kill-stay / n copy / m mark / i ispell / z zap
     (setf (alist-get ?k avy-dispatch-alist) #'avy-action-kill-stay
@@ -1140,7 +1149,7 @@ With prefix ARG, ask for the word to look up."
 (setup dictionary
   (:when-loaded
     ;; ローカルにdictdは無いので、毎回の接続先確認を省いてdict.orgに直行する
-    (setopt dictionary-server "dict.org")))
+    (customize-set-variable 'dictionary-server "dict.org")))
 #+END_SRC
 
 ** embark
@@ -1153,11 +1162,11 @@ With prefix ARG, ask for the word to look up."
 ** denote
 #+BEGIN_SRC emacs-lisp
 (setup (:package denote)
-  (setopt denote-directory (expand-file-name "~/Documents/org-docs/denote/"))
-  (setopt denote-known-keywords '("fleeting" "nix" "nixos" "home-manager"
-                                  "flake" "overlay" "solved" "wip" "moc"))
-  (setopt denote-infer-keywords t)
-  (setopt denote-sort-keywords t))
+  (setq denote-directory (expand-file-name "~/Documents/org-docs/denote/"))
+  (setq denote-known-keywords '("fleeting" "nix" "nixos" "home-manager"
+                                "flake" "overlay" "solved" "wip" "moc"))
+  (setq denote-infer-keywords t)
+  (setq denote-sort-keywords t))
 #+END_SRC
 
 * Gitなど
