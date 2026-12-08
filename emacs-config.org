@@ -599,6 +599,17 @@ their own, with a blank line before each one but the first."
   (add-hook 'find-file-hook #'my/whitespace-enable))
 #+END_SRC
 
+** autorevert
+#+BEGIN_SRC emacs-lisp
+(setup autorevert
+  ;; 起動を速くするため、最初にファイルを開くまで有効化しない
+  ;; (agent-shell 等による外部からのファイル編集をバッファへ自動反映する)
+  (defun my/auto-revert-enable ()
+    (remove-hook 'find-file-hook #'my/auto-revert-enable)
+    (global-auto-revert-mode 1))
+  (add-hook 'find-file-hook #'my/auto-revert-enable))
+#+END_SRC
+
 ** dired
 - dired, wdired, dirvish の設定は dired を読み込むまで遅延する。dirvish ブロックの末尾で閉じる
 #+BEGIN_SRC emacs-lisp
@@ -925,8 +936,22 @@ their own, with a blank line before each one but the first."
   (setopt agent-shell-agent-configs
           '(agent-shell-anthropic-make-claude-code-config
             agent-shell-antigravity-make-agent-config))
+  (setopt agent-shell-preferred-agent-config '(preselect . antigravity))
   (setopt agent-shell-antigravity-default-config-options
-          '(("mode" . "auto"))))
+          '(("mode" . "auto")))
+  ;; 右側のサイドウィンドウに縦分割で表示し、チャットから開くファイルは
+  ;; チャット画面を潰さず別ウィンドウで開く
+  (setopt agent-shell-display-action
+          '((display-buffer-in-side-window)
+            (side . right)
+            (window-width . 0.4)))
+  (setopt agent-shell-file-display-action
+          '((display-buffer-reuse-window
+             display-buffer-use-some-window
+             display-buffer-pop-up-window)
+            (inhibit-same-window . t)))
+  (setopt agent-shell-confirm-interrupt nil)
+  (add-hook 'agent-shell-mode-hook (lambda () (display-line-numbers-mode -1))))
 #+END_SRC
 
 * Editing
