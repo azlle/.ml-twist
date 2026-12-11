@@ -540,9 +540,14 @@ their own, with a blank line before each one but the first."
 ** emacs
 #+BEGIN_SRC emacs-lisp
 ;; ja_JP.UTF-8 だと East Asian Ambiguous Width 文字が幅 2 扱いになり、
-;; 幅 1 で描画する端末エミュレータ (TUI) とズレるため UTF-8 を使う
+;; 幅 1 で描画する端末エミュレータ (TUI) とズレるため UTF-8 を使う。
+;; ただし UTF-8 環境のままだと `emacs-mule' エンコード時にひらがな (JIS X 0208-1978)
+;; と長音符「ー」(JIS X 0208-1983) で先頭バイトが割れ、ddskk の辞書二分探索
+;; (`skk-string<') が「へい」「へいき」等を取りこぼすため、char-width に影響しない
+;; 文字セット優先順だけ `japanese-jisx0208' を先頭に置く
 (set-language-environment "UTF-8")
 (prefer-coding-system 'utf-8)
+(set-charset-priority 'japanese-jisx0208)
 
 ;; `setopt' は cus-edit.el の autoload マクロのため、init.el 内に 1 箇所でもあると
 ;; ロード時の eager macroexpansion で cus-edit / wid-edit / cus-load 等 (~11ms) を
