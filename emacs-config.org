@@ -813,115 +813,162 @@ their own, with a blank line before each one but the first."
   (advice-add 'skk-setup-shared-private-jisyo
               :around #'my/skk-with-legacy-current-time)
 
+  ;; CorvusSKK (config.xml) の AZIK テーブルに合わせる
   (defun my/skk-azik-load-hooks ()
-    (dolist (str '("kv" "jv" "dv" "nv" "pv" "mv" "yv"
-                   "sm" "zm" "tm" "dm" "fm" "kA" "kE" "wA"
-                   "vz" "vn" "vk" "vd" "vl"))
-      (setq skk-rom-kana-rule-list
-            (skk-del-alist str skk-rom-kana-rule-list)))
-    ;; "L" enters zenkaku (jisx0208-latin) mode; "xwa" gives a small "ゎ"
-    (dolist (str '("L" "xwa"))
+    ;; CorvusSKK に無いルールやプレフィックス衝突の原因になる既定ルールを除去する。
+    ;; `skk-del-alist' は先頭 1 件しか消さないため (例: "hh" は skk-azik と ddskk 既定で
+    ;; 2 件重複している)、`seq-remove' で全件確実に削除する
+    (let ((drop-rules '("dg" "dch" "dci" "dck" "dcp" "dcu"
+                        "tgh" "tgk" "tgp"
+                        "kA" "kE" "wA" "mm" "fm"
+                        "br" "bx" "cc" "ci" "ck" "cv" "cx" "dr" "fr" "fs" "mr"
+                        "ryk" "tsa" "tse" "tsi" "tso"
+                        "vya" "vye" "vyo" "vyu"
+                        "wha" "whe" "whi" "who" "whu" "wso"
+                        "xc" "xf" "xi" "xt" "xxh" "xxj" "xxk" "xxl"
+                        "y<" "y>" "y^" "yi" "zx"))
+          ;; "L" は全英モード無効化 (CorvusSKK 準拠)。
+          ;; x* 小書き・dy*・促音二連打 (gg/xx 等) は AZIK の xk/xw/dy/gg*/xx* と
+          ;; 前方一致で衝突するため base 側からも除去する
+          (drop-base '("L"
+                       "bb" "ff" "gg" "ww" "xx" "yy"
+                       "dya" "dye" "dyi" "dyo" "dyu"
+                       "xka" "xke" "xtu" "xtsu" "xwa" "xwe" "xwi" "xya" "xyo" "xyu"))
+          (custom-rules '(
+                          ;; 拗音 g 拡張 + skk-azik.el の抜け漏れ
+                          ("gga" nil ("ギャ" . "ぎゃ"))
+                          ("ggu" nil ("ギュ" . "ぎゅ"))
+                          ("gge" nil ("ギェ" . "ぎぇ"))
+                          ("ggo" nil ("ギョ" . "ぎょ"))
+                          ("ggz" nil ("ギャン" . "ぎゃん"))
+                          ("ggn" nil ("ギャン" . "ぎゃん"))
+                          ("ggj" nil ("ギュン" . "ぎゅん"))
+                          ("ggd" nil ("ギェン" . "ぎぇん"))
+                          ("ggl" nil ("ギョン" . "ぎょん"))
+                          ("ggq" nil ("ギャイ" . "ぎゃい"))
+                          ("ggh" nil ("ギュウ" . "ぎゅう"))
+                          ("ggw" nil ("ギェイ" . "ぎぇい"))
+                          ("ggp" nil ("ギョウ" . "ぎょう"))
+
+                          ("bga" nil ("ビャ" . "びゃ"))
+                          ("bgu" nil ("ビュ" . "びゅ"))
+                          ("bge" nil ("ビェ" . "びぇ"))
+                          ("bgo" nil ("ビョ" . "びょ"))
+                          ("bgz" nil ("ビャン" . "びゃん"))
+                          ("bgn" nil ("ビャン" . "びゃん"))
+                          ("bgj" nil ("ビュン" . "びゅん"))
+                          ("bgd" nil ("ビェン" . "びぇん"))
+                          ("bgl" nil ("ビョン" . "びょん"))
+                          ("bgq" nil ("ビャイ" . "びゃい"))
+                          ("bgh" nil ("ビュウ" . "びゅう"))
+                          ("bgw" nil ("ビェイ" . "びぇい"))
+                          ("bgp" nil ("ビョウ" . "びょう"))
+
+                          ("rga" nil ("リャ" . "りゃ"))
+                          ("rgu" nil ("リュ" . "りゅ"))
+                          ("rge" nil ("リェ" . "りぇ"))
+                          ("rgo" nil ("リョ" . "りょ"))
+                          ("rgz" nil ("リャン" . "りゃん"))
+                          ("rgn" nil ("リャン" . "りゃん"))
+                          ("rgj" nil ("リュン" . "りゅん"))
+                          ("rgd" nil ("リェン" . "りぇん"))
+                          ("rgl" nil ("リョン" . "りょん"))
+                          ("rgq" nil ("リャイ" . "りゃい"))
+                          ("rgh" nil ("リュウ" . "りゅう"))
+                          ("rgw" nil ("リェイ" . "りぇい"))
+                          ("rgp" nil ("リョウ" . "りょう"))
+
+                          ("kgj" nil ("キュン" . "きゅん"))
+                          ("syn" nil ("シャン" . "しゃん"))
+                          ("hyn" nil ("ヒャン" . "ひゃん"))
+                          ("hyj" nil ("ヒュン" . "ひゅん"))
+
+                          ;; 外来音・特殊拡張
+                          ("tgu" nil ("トゥ" . "とぅ"))
+                          ("dgi" nil ("ディ" . "でぃ"))
+                          ("dgu" nil ("ドゥ" . "どぅ"))
+                          ("wgo" nil ("ウォ" . "うぉ"))
+                          ("kc"  nil ("キョク" . "きょく"))
+                          ("nc"  nil ("ナカ" . "なか"))
+                          ("xk"  nil ("シュク" . "しゅく"))
+                          ("dy"  nil ("ダヨ" . "だよ"))
+                          ("hh"  nil ("フウ" . "ふう"))
+
+                          ;; 小書き・矢印・記号
+                          ("xxya" nil ("ャ" . "ゃ"))
+                          ("xxyu" nil ("ュ" . "ゅ"))
+                          ("xxyo" nil ("ョ" . "ょ"))
+                          ("xxka" nil ("ヵ" . "ゕ"))
+                          ("xxke" nil ("ヶ" . "ゖ"))
+                          ("xxwa" nil ("ヮ" . "ゎ"))
+                          ("xxL"  nil "⇒")
+
+                          ("x-" nil "-")
+                          ("x:" nil ":")
+                          ("x{" nil "{")
+                          ("c-" nil "_")
+                          ("!"  nil "!")
+                          ("?"  nil "?")
+                          ("z-" nil "～")
+                          ("z~" nil "〜")
+                          ("zH" nil "←")
+                          ("zJ" nil "↓")
+                          ("zK" nil "↑")
+                          ("zL" nil "→")
+
+                          ;; あん段撥音 (*v)
+                          ("kv" nil ("カン" . "かん"))
+                          ("gv" nil ("ガン" . "がん"))
+                          ("sv" nil ("サン" . "さん"))
+                          ("xv" nil ("シャン" . "しゃん"))
+                          ("zv" nil ("ザン" . "ざん"))
+                          ("jv" nil ("ジャン" . "じゃん"))
+                          ("tv" nil ("タン" . "たん"))
+                          ("dv" nil ("ダン" . "だん"))
+                          ("nv" nil ("ナン" . "なん"))
+                          ("hv" nil ("ハン" . "はん"))
+                          ("fv" nil ("ファン" . "ふぁん"))
+                          ("bv" nil ("バン" . "ばん"))
+                          ("pv" nil ("パン" . "ぱん"))
+                          ("mv" nil ("マン" . "まん"))
+                          ("yv" nil ("ヤン" . "やん"))
+                          ("rv" nil ("ラン" . "らん"))
+                          ("wv" nil ("ワン" . "わん"))
+
+                          ;; えん段撥音 (*m: 左手子音用。km は skk-azik 既定の「かも」を維持)
+                          ("sm" nil ("セン" . "せん"))
+                          ("tm" nil ("テン" . "てん"))
+                          ("rm" nil ("レン" . "れん"))
+                          ("gm" nil ("ゲン" . "げん"))
+                          ("zm" nil ("ゼン" . "ぜん"))
+                          ("dm" nil ("デン" . "でん"))
+
+                          ;; あ行撥音・ヴ行 (v*)
+                          ("va" nil ("ヴァ" . "ヴぁ"))
+                          ("vi" nil ("ヴィ" . "ヴぃ"))
+                          ("vu" nil "ヴ")
+                          ("ve" nil ("ヴェ" . "ヴぇ"))
+                          ("vo" nil ("ヴォ" . "ヴぉ"))
+                          ("vq" nil ("ヴァイ" . "ヴぁい"))
+                          ("vh" nil ("ヴウ" . "ヴう"))
+                          ("vw" nil ("ヴェイ" . "ヴぇい"))
+                          ("vp" nil ("ヴォウ" . "ヴぉう"))
+                          ("vz" nil ("アン" . "あん"))
+                          ("vn" nil ("アン" . "あん"))
+                          ("vv" nil ("アン" . "あん"))
+                          ("vk" nil ("イン" . "いん"))
+                          ("vj" nil ("ウン" . "うん"))
+                          ("vd" nil ("エン" . "えん"))
+                          ("vm" nil ("エン" . "えん"))
+                          ("vl" nil ("オン" . "おん")))))
+      (let ((remove-keys (append drop-rules (mapcar #'car custom-rules))))
+        (setq skk-rom-kana-rule-list
+              (append custom-rules
+                      (seq-remove (lambda (r) (member (car r) remove-keys))
+                                  skk-rom-kana-rule-list))))
       (setq skk-rom-kana-base-rule-list
-            (skk-del-alist str skk-rom-kana-base-rule-list)))
-    (dolist (rule '(
-                    ("gga" nil ("ギャ" . "ぎゃ"))
-                    ("ggu" nil ("ギュ" . "ぎゅ"))
-                    ("gge" nil ("ギェ" . "ぎぇ"))
-                    ("ggo" nil ("ギョ" . "ぎょ"))
-                    ("ggz" nil ("ギャン" . "ぎゃん"))
-                    ("ggn" nil ("ギャン" . "ぎゃん"))
-                    ("ggj" nil ("ギュン" . "ぎゅん"))
-                    ("ggd" nil ("ギェン" . "ぎぇん"))
-                    ("ggl" nil ("ギョン" . "ぎょん"))
-                    ("ggq" nil ("ギャイ" . "ぎゃい"))
-                    ("ggh" nil ("ギュウ" . "ぎゅう"))
-                    ("ggw" nil ("ギェイ" . "ぎぇい"))
-                    ("ggp" nil ("ギョウ" . "ぎょう"))
-
-                    ("bga" nil ("ビャ" . "びゃ"))
-                    ("bgu" nil ("ビュ" . "びゅ"))
-                    ("bge" nil ("ビェ" . "びぇ"))
-                    ("bgo" nil ("ビョ" . "びょ"))
-                    ("bgz" nil ("ビャン" . "びゃん"))
-                    ("bgn" nil ("ビャン" . "びゃん"))
-                    ("bgj" nil ("ビュン" . "びゅん"))
-                    ("bgd" nil ("ビェン" . "びぇん"))
-                    ("bgl" nil ("ビョン" . "びょん"))
-                    ("bgq" nil ("ビャイ" . "びゃい"))
-                    ("bgh" nil ("ビュウ" . "びゅう"))
-                    ("bgw" nil ("ビェイ" . "びぇい"))
-                    ("bgp" nil ("ビョウ" . "びょう"))
-
-                    ("rga" nil ("リャ" . "りゃ"))
-                    ("rgu" nil ("リュ" . "りゅ"))
-                    ("rge" nil ("リェ" . "りぇ"))
-                    ("rgo" nil ("リョ" . "りょ"))
-                    ("rgz" nil ("リャン" . "りゃん"))
-                    ("rgn" nil ("リャン" . "りゃん"))
-                    ("rgj" nil ("リュン" . "りゅん"))
-                    ("rgd" nil ("リェン" . "りぇん"))
-                    ("rgl" nil ("リョン" . "りょん"))
-                    ("rgq" nil ("リャイ" . "りゃい"))
-                    ("rgh" nil ("リュウ" . "りゅう"))
-                    ("rgw" nil ("リェイ" . "りぇい"))
-                    ("rgp" nil ("リョウ" . "りょう"))
-
-                    ("ji" nil ("ジ" . "じ"))
-                    ("jk" nil ("ジン" . "じん"))
-
-                    ("xxka" nil ("ヵ" . "ゕ"))
-                    ("xxke" nil ("ヶ" . "ゖ"))
-                    ("xxwa" nil ("ヮ" . "ゎ"))
-
-                    ("x-" nil "-")
-                    ("c-" nil "_")
-
-                    ("!" nil "!")
-                    ("?" nil "?")
-
-                    ("fm" nil ("フェン" . "ふぇん"))
-
-                    ("kv" nil ("カン" . "かん"))
-                    ("sv" nil ("サン" . "さん"))
-                    ("tv" nil ("タン" . "たん"))
-                    ("nv" nil ("ナン" . "なん"))
-                    ("hv" nil ("ハン" . "はん"))
-                    ("mv" nil ("マン" . "まん"))
-                    ("yv" nil ("ヤン" . "やん"))
-                    ("rv" nil ("ラン" . "らん"))
-                    ("wv" nil ("ワン" . "わん"))
-                    ("gv" nil ("ガン" . "がん"))
-                    ("zv" nil ("ザン" . "ざん"))
-                    ("jv" nil ("ジャン" . "じゃん"))
-                    ("dv" nil ("ダン" . "だん"))
-                    ("bv" nil ("バン" . "ばん"))
-                    ("pv" nil ("パン" . "ぱん"))
-                    ("fv" nil ("ファン" . "ふぁん"))
-                    ("xv" nil ("シャン" . "しゃん"))
-
-                    ("km" nil ("ケン" . "けん"))
-                    ("sm" nil ("セン" . "せん"))
-                    ("tm" nil ("テン" . "てん"))
-                    ("nm" nil ("ネン" . "ねん"))
-                    ("gm" nil ("ゲン" . "げん"))
-                    ("zm" nil ("ゼン" . "ぜん"))
-                    ("dm" nil ("デン" . "でん"))
-                    ("bm" nil ("ベン" . "べん"))
-                    ("pm" nil ("ペン" . "ぺん"))
-                    ("rm" nil ("レン" . "れん"))
-                    ("hm" nil ("ヘン" . "へん"))
-                    ("mm" nil ("メン" . "めん"))
-
-                    ("vz" nil ("アン" . "あん"))
-                    ("vn" nil ("アン" . "あん"))
-                    ("vv" nil ("アン" . "あん"))
-                    ("vk" nil ("イン" . "いん"))
-                    ("vj" nil ("ウン" . "うん"))
-                    ("vd" nil ("エン" . "えん"))
-                    ("vm" nil ("エン" . "えん"))
-                    ("vl" nil ("オン" . "おん"))
-                    ))
-      (add-to-list 'skk-rom-kana-rule-list rule)))
+            (seq-remove (lambda (r) (member (car r) drop-base))
+                        skk-rom-kana-base-rule-list))))
 
   (add-hook 'skk-azik-load-hook 'my/skk-azik-load-hooks)
 
