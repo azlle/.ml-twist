@@ -968,7 +968,12 @@ their own, with a blank line before each one but the first."
                                   skk-rom-kana-rule-list))))
       (setq skk-rom-kana-base-rule-list
             (seq-remove (lambda (r) (member (car r) drop-base))
-                        skk-rom-kana-base-rule-list))))
+                        skk-rom-kana-base-rule-list))
+      ;; "L" の全英モードを消しただけだと ?L が `skk-set-henkan-point-key' に
+      ;; 含まれないため生文字 "L" が入力されてしまう。?L を追加しておくと、
+      ;; 単独の L は l 同様に ASCII モードへ切替、KL 等は ▽こん として扱われ、
+      ;; zL / xxL もそのまま維持される (CorvusSKK の convpoint L→l と一致)
+      (add-to-list 'skk-set-henkan-point-key ?L)))
 
   (add-hook 'skk-azik-load-hook 'my/skk-azik-load-hooks)
 
