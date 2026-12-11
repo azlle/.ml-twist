@@ -974,7 +974,110 @@ their own, with a blank line before each one but the first."
            display-buffer-pop-up-window)
           (inhibit-same-window . t)))
   (setq agent-shell-confirm-interrupt nil)
-  (add-hook 'agent-shell-mode-hook (lambda () (display-line-numbers-mode -1))))
+  (add-hook 'agent-shell-mode-hook (lambda () (display-line-numbers-mode -1)))
+
+  (:when-loaded
+    (defvar my/agent-shell-session-title-max-width 50
+      "Max display width of a session title, in columns of the default font.")
+
+    (defun my/agent-shell-truncate-px (str max-px face)
+      "Truncate STR with FACE so its rendered width fits MAX-PX pixels."
+      (let* ((clean (replace-regexp-in-string "[\r\n]+" " " str))
+             (styled (if face (propertize clean 'face face) clean)))
+        (if (<= (string-pixel-width styled) max-px)
+            styled
+          (let ((lo 0)
+                (hi (length clean)))
+            (while (< lo hi)
+              (let* ((mid (/ (+ lo hi 1) 2))
+                     (cand (concat (substring clean 0 mid) "...")))
+                (if (<= (string-pixel-width
+                         (if face (propertize cand 'face face) cand))
+                        max-px)
+                    (setq lo mid)
+                  (setq hi (1- mid)))))
+            (let ((res (concat (substring clean 0 lo) "...")))
+              (if face (propertize res 'face face) res))))))
+
+    (defun my/agent-shell-format-session-choices (choices)
+      "Re-lay out session CHOICES with pixel-measured column alignment.
+`agent-shell' measures column widths and truncates titles by character
+count (`length'), so double-width CJK characters shift subsequent
+columns (such as dates) to the right.  Use `string-pixel-width' and
+`(space :align-to ...)' on graphical frames (and `string-width' space
+padding on terminals), mirroring `my/enlight-menu-lines'."
+      (let ((sessions (seq-filter (lambda (c) (consp (cdr c))) choices)))
+        (if (null sessions)
+            choices
+          (let* ((graphic (display-graphic-p))
+                 (columns (agent-shell--session-selection-columns))
+                 (ncols (length columns))
+                 (title-max-px (* my/agent-shell-session-title-max-width
+                                  (frame-char-width)))
+                 ;; Two spaces ensure a visible gutter even when Vertico's
+                 ;; `vertico--display-string' prepends a plain space before
+                 ;; `(space :align-to ...)' specs.
+                 (gap-px (if graphic (string-pixel-width "  ") 2))
+                 (rows
+                  (mapcar
+                   (lambda (choice)
+                     (let ((session (cdr choice)))
+                       (cons
+                        session
+                        (mapcar
+                         (lambda (col)
+                           (let ((face (agent-shell--session-column-face col)))
+                             (if (eq col 'title)
+                                 (my/agent-shell-truncate-px
+                                  (or (alist-get 'title session) "Untitled")
+                                  title-max-px face)
+                               (let ((val (agent-shell--session-column-value col session)))
+                                 (if face (propertize val 'face face) val)))))
+                         columns))))
+                   sessions))
+                 (col-widths
+                  (let (widths)
+                    (dotimes (i ncols)
+                      (push (apply #'max 0
+                                   (mapcar (lambda (row)
+                                             (string-pixel-width (nth i (cdr row))))
+                                           rows))
+                            widths))
+                    (nreverse widths)))
+                 (col-targets
+                  (let ((x 0) targets)
+                    (dotimes (i (1- ncols))
+                      (setq x (+ x (nth i col-widths) gap-px))
+                      (push x targets))
+                    (nreverse targets)))
+                 (labels
+                  (mapcar
+                   (lambda (row)
+                     (let ((cells (cdr row))
+                           parts)
+                       (dotimes (i ncols)
+                         (let ((cell (nth i cells)))
+                           (push cell parts)
+                           (when (< i (1- ncols))
+                             (push
+                              (if graphic
+                                  (propertize " " 'display
+                                              `(space :align-to (,(nth i col-targets))))
+                                (make-string
+                                 (max 1 (+ (- (nth i col-widths) (string-width cell))
+                                           gap-px))
+                                 ?\s))
+                              parts))))
+                       (cons (car row) (apply #'concat (nreverse parts)))))
+                   rows)))
+            (mapcar (lambda (choice)
+                      (if (consp (cdr choice))
+                          (cons (cdr (assq (cdr choice) labels)) (cdr choice))
+                        choice))
+                    choices)))))
+
+    (setq agent-shell-session-choices-function
+          #'my/agent-shell-format-session-choices)))
 #+END_SRC
 
 * Editing
