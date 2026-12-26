@@ -515,7 +515,40 @@ their own, with a blank line before each one but the first."
 (setup (:package vertico)
   ;; 候補の表示行数。max-mini-window-height は vertico 側で 1.0 に
   ;; 上書きされるので、この値がそのままミニバッファの高さになる
-  (setq vertico-count 20))
+  (setq vertico-count 20)
+  (:when-loaded
+    ;; バッファ内の画像 (display プロパティ) が候補経由でミニバッファへ描画され、
+    ;; grow-only のままウィンドウ高さが巨大化するのを防ぐ。
+    ;; (space :align-to ...) などの非画像 display プロパティは維持する
+    (defun my/vertico--image-display-p (disp)
+      "Return non-nil if display property DISP contains an image spec."
+      (or (eq (car-safe disp) 'image)
+          (and (consp disp)
+               (let ((found nil))
+                 (while (and (consp disp) (not found))
+                   (when (eq (car-safe (car disp)) 'image)
+                     (setq found t))
+                   (setq disp (cdr disp)))
+                 found))))
+
+    (defun my/vertico-strip-image-display (str)
+      "Strip image `display' properties from Vertico candidate STR."
+      (let ((pos 0)
+            (len (length str))
+            (copied nil))
+        (while (< pos len)
+          (let* ((disp (get-text-property pos 'display str))
+                 (next (or (next-single-property-change pos 'display str) len)))
+            (when (and disp (my/vertico--image-display-p disp))
+              (unless copied
+                (setq str (copy-sequence str)
+                      copied t))
+              (remove-text-properties pos next '(display nil) str))
+            (setq pos next))))
+      str)
+
+    (advice-add 'vertico--format-candidate :filter-return
+                #'my/vertico-strip-image-display)))
 
 ;; --- 3. Orderless (高度な絞り込み) ---
 (setup (:package orderless)
