@@ -983,7 +983,28 @@ their own, with a blank line before each one but the first."
 
   (add-hook 'skk-azik-load-hook 'my/skk-azik-load-hooks)
 
-  (setq skk-use-azik t))
+  (setq skk-use-azik t)
+
+  ;; 変換中 (▽/▼) の RET は vertico-exit 等の独自コマンドより先に skk-kakutei を実行し、
+  ;; 非変換中は元の RET コマンドへ素通しする (skk-j-mode-map は初回 skk-mode 起動時に初期化される)
+  (defun my/skk-setup-ret-kakutei ()
+    (remove-hook 'skk-mode-hook #'my/skk-setup-ret-kakutei)
+    (let ((ret-kakutei
+           `(menu-item "" skk-kakutei
+                       :filter ,(lambda (cmd)
+                                  (when (bound-and-true-p skk-henkan-mode) cmd)))))
+      (keymap-set skk-j-mode-map "RET" ret-kakutei)
+      (keymap-set skk-abbrev-mode-map "RET" ret-kakutei)))
+  (add-hook 'skk-mode-hook #'my/skk-setup-ret-kakutei)
+
+  ;; 変換中 (▽/▼) やローマ字入力途中は Vertico の候補再計算を止め、0 件に縮むチラつきを防ぐ
+  (defun my/skk-vertico-exhibit-advice (orig &rest args)
+    (unless (and (bound-and-true-p skk-mode)
+                 (or (bound-and-true-p skk-henkan-mode)
+                     (not (string-empty-p (or (bound-and-true-p skk-prefix) "")))))
+      (apply orig args)))
+  (with-eval-after-load 'vertico
+    (advice-add 'vertico--exhibit :around #'my/skk-vertico-exhibit-advice)))
 #+END_SRC
 
 * Terminal
