@@ -65,10 +65,8 @@
   - ただしpuniのように、キーマップがautoloadsで起動時から定義されているものはここでkeymap-setする
 ** C-x
 #+BEGIN_SRC emacs-lisp
-;; consult
 (global-set-key (kbd "C-x C-d")   'dirvish-quick-access)
 (global-set-key (kbd "C-x C-j")   'skk-mode)
-(global-set-key (kbd "C-x b")     'consult-buffer)
 (global-set-key (kbd "C-x c")     'agent-shell)
 (global-set-key (kbd "C-x d")     'dirvish)
 (global-set-key (kbd "C-x g")     'magit-status)
@@ -79,6 +77,7 @@
 ** C-c
 #+BEGIN_SRC emacs-lisp
 (global-set-key (kbd "C-c a")     'org-agenda)
+(global-set-key (kbd "C-c b")     'consult-buffer)
 (global-set-key (kbd "C-c c")     'org-capture)
 (global-set-key (kbd "C-c l")     'org-store-link)
 (global-set-key (kbd "C-c n b")   'denote-backlinks)
@@ -92,7 +91,6 @@
 ** M-*
 #+BEGIN_SRC emacs-lisp
 (global-set-key (kbd "M-j")       'avy-goto-char-timer) ; Filter→Select→Actの入口はこれ1本
-(global-set-key (kbd "M-s l")     'consult-line)
 #+END_SRC
 
 ** Others
@@ -102,6 +100,9 @@
 
 (global-set-key (kbd "C-S-q")     'quoted-insert)
 (global-set-key (kbd "C-q")       nil)
+
+(global-set-key (kbd "C-s")       'consult-line)
+(global-set-key (kbd "C-S-s")     'consult-line-multi)
 
 (global-set-key (kbd "C-<left>")  'previous-buffer)
 (global-set-key (kbd "C-<right>") 'next-buffer)
