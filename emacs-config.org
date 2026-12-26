@@ -1434,6 +1434,27 @@ With prefix ARG, ask for the word to look up."
 (setup (:package magit)
   ;; 起動時に magit-autorevert を読み込ませない。magit を読み込むと有効になる
   (remove-hook 'after-init-hook 'magit-auto-revert-mode--after-init)
+
+  ;; Dirvish のマルチペイン (header/footer/parent/preview) から Magit を開くと、
+  ;; `magit-display-buffer-traditional' が 1 行の footer ウィンドウを分割・流用してしまい
+  ;; Magit 本体が見えなくなる。Dirvish セッション内から開くときだけ root ウィンドウの
+  ;; dedicated を外してフルフレーム表示し、q で Magit が保存した Dirvish のウィンドウ構成へ戻す。
+  ;; `magit-display-buffer' 呼び出し時点では `current-buffer' が Magit バッファに切り替わっている
+  ;; 場合があるため、`selected-window' に表示中のバッファ側で `dirvish-curr' を判定する
+  (defun my/magit-display-buffer (buffer)
+    (let* ((cur-win (selected-window))
+           (cur-buf (window-buffer cur-win)))
+      (if (and (fboundp 'dirvish-curr)
+               (with-current-buffer cur-buf (dirvish-curr))
+               (not (window-parameter cur-win 'window-side))
+               (not (one-window-p)))
+          (progn
+            (set-window-dedicated-p cur-win nil)
+            (delete-other-windows cur-win)
+            (display-buffer buffer '(display-buffer-same-window)))
+        (magit-display-buffer-traditional buffer))))
+  (setq magit-display-buffer-function #'my/magit-display-buffer)
+
   (:when-loaded
     (require 'magit-extras)))
 #+END_SRC
