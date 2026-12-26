@@ -803,6 +803,7 @@ their own, with a blank line before each one but the first."
          (t
           "~/.nix-profile/share/skk/SKK-JISYO.L")))
   (setq skk-egg-like-newline t)
+  (setq skk-isearch-mode-enable nil)
   (setq skk-show-annotation t)
   (setq skk-share-private-jisyo t)
   (setq skk-azik-keyboard-type 'en)
