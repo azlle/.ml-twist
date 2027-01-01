@@ -85,12 +85,6 @@
       repo = "dirvish";
       type = "github";
     };
-    ef-themes = {
-      flake = false;
-      owner = "protesilaos";
-      repo = "ef-themes";
-      type = "github";
-    };
     embark = {
       flake = false;
       owner = "oantolin";
