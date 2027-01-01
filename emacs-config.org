@@ -10,7 +10,7 @@
 #+END_SRC
 
 ** defconst system-type
-- Nix経由でビルドしたEmacsしか動かさないので、`system-type`が`cygwin`/`windows-nt`/`ms-dos`になることはない(Windows実機でもWSL2を介す=`gnu/linux`になる)。IS-WINDOWSは削除済み
+- Twist.nixに依存しているのでWindowsは判定しない。SKK辞書の関係でNixOSか否かも判定する。
 #+BEGIN_SRC emacs-lisp
 (defconst IS-MAC     (eq system-type 'darwin))
 (defconst IS-LINUX   (memq system-type '(gnu gnu/linux gnu/kfreebsd berkeley-unix)))
