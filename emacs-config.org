@@ -1118,6 +1118,11 @@ With empty input, revert the buffer to show all files."
            display-buffer-pop-up-window)
           (inhibit-same-window . t)))
   (setq agent-shell-confirm-interrupt nil)
+  (setq agent-shell-show-usage-at-turn-end t)
+  (setq agent-shell-usage-expand-by-default t)
+  (setq agent-shell-usage-format-function #'agent-shell-usage-one-line-format)
+  (setq agent-shell-session-restore-verbosity 'full)
+  (setq agent-shell-context-sources nil)
   (add-hook 'agent-shell-mode-hook (lambda () (display-line-numbers-mode -1)))
 
   (:when-loaded
