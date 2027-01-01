@@ -688,6 +688,37 @@ their own, with a blank line before each one but the first."
   (add-hook 'dired-mode-hook (lambda () (display-line-numbers-mode -1))))
 #+END_SRC
 
+*** filter-regexp
+#+BEGIN_SRC emacs-lisp
+(defvar vertico-preselect)
+(defvar-local azlle/dired-filter--last-regexp nil)
+
+(add-hook 'dired-after-readin-hook
+          (lambda () (setq azlle/dired-filter--last-regexp nil)))
+
+(defun azlle/dired-filter-regexp (regexp)
+  "Keep only lines whose filename matches REGEXP, killing the rest.
+With empty input, revert the buffer to show all files."
+  (interactive
+   (let ((vertico-preselect 'prompt)
+         (files (seq-remove (lambda (f) (member f '("." "..")))
+                            (directory-files default-directory))))
+     (list (completing-read "Keep files matching regexp: "
+                            files nil nil
+                            azlle/dired-filter--last-regexp
+                            'regexp-history))))
+  (revert-buffer nil t)
+  (setq azlle/dired-filter--last-regexp (unless (string-empty-p regexp) regexp))
+  (unless (string-empty-p regexp)
+    (let ((case-fold-search (isearch-no-upper-case-p regexp t)))
+      (dired-unmark-all-marks)
+      (dired-mark-files-regexp regexp)
+      (dired-toggle-marks)
+      (dired-do-kill-lines))))
+
+(keymap-set dired-mode-map "C-c f" #'azlle/dired-filter-regexp)
+#+END_SRC
+
 ** wdired
 #+BEGIN_SRC emacs-lisp
 (require 'wdired)
